@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="light">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>MoneyCalc — টাকার হিসাব</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+/* ══════════════════════════════════════
+   CSS VARIABLES — LIGHT & DARK
+══════════════════════════════════════ */
+:root {
+  --gold:#c9a84c; --gold-light:#e8c96a; --gold-pale:#f5e9c8;
+  --green-deep:#0b4d2e; --green-mid:#136b3f; --green-soft:#1a8a52;
+  --bg:#f9f6f0; --surface:#ffffff; --border:#e2d9c5;
+  --text:#1a1410; --muted:#7a6e60;
+  --shadow:0 4px 24px rgba(0,0,0,0.08);
+  --shadow-lg:0 12px 48px rgba(0,0,0,0.14);
+  --nav-bg:rgba(11,77,46,0.97);
+  --input-bg:#ffffff; --row-bg:#f9f6f0;
+  --modal-overlay:rgba(0,0,0,0.5);
+}
+[data-theme="dark"] {
+  --bg:#0f1a13; --surface:#182419; --border:#2a3d2f;
+  --text:#e8f0ea; --muted:#8aab90;
+  --gold-pale:#1e2b1f; --row-bg:#1a2b1e;
+  --nav-bg:rgba(8,20,11,0.97);
+  --input-bg:#1a2b1e; --shadow:0 4px 24px rgba(0,0,0,0.3);
+  --shadow-lg:0 12px 48px rgba(0,0,0,0.5);
+  --modal-overlay:rgba(0,0,0,0.75);
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;transition:background 0.3s,color 0.3s}
+
+/* BG PATTERN */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:
+    radial-gradient(circle at 15% 20%,rgba(201,168,76,0.08) 0%,transparent 45%),
+    radial-gradient(circle at 85% 75%,rgba(19,107,63,0.07) 0%,transparent 45%);
+}
+
+/* ══ NAV ══ */
+nav{
+  position:sticky;top:0;z-index:200;
+  background:var(--nav-bg);backdrop-filter:blur(12px);
+  border-bottom:1px solid rgba(201,168,76,0.25);
+  padding:0 1.5rem;height:64px;
+  display:flex;align-items:center;justify-content:space-between;
+  transition:background 0.3s;
+}
+.nav-brand{display:flex;align-items:center;gap:10px;text-decoration:none}
+.nav-logo{
+  width:36px;height:36px;background:var(--gold);border-radius:8px;
+  display:grid;place-items:center;font-family:'Playfair Display',serif;
+  font-size:18px;font-weight:700;color:var(--green-deep);flex-shrink:0;
+}
+.nav-name{font-family:'Playfair Display',serif;font-size:1.15rem;font-weight:600;color:#fff}
+.nav-name span{color:var(--gold-light)}
+.nav-right{display:flex;align-items:center;gap:6px}
+.nav-btn{
+  display:flex;align-items:center;gap:5px;padding:6px 12px;border-radius:8px;
+  font-size:0.82rem;font-weight:500;color:rgba(255,255,255,0.75);
+  cursor:pointer;border:none;background:transparent;transition:all 0.2s;font-family:'DM Sans',sans-serif;
+}
+.nav-btn:hover{background:rgba(201,168,76,0.2);color:var(--gold-light)}
+.nav-btn.active{background:rgba(201,168,76,0.2);color:var(--gold-light)}
+#darkToggle{font-size:1.1rem;padding:6px 10px}
+
+/* ══ HERO ══ */
+.hero{position:relative;z-index:1;text-align:center;padding:52px 2rem 36px}
+.hero-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  background:var(--green-deep);color:var(--gold-light);
+  padding:5px 14px;border-radius:100px;font-size:0.75rem;font-weight:600;
+  letter-spacing:0.07em;text-transform:uppercase;margin-bottom:16px;
+  border:1px solid rgba(201,168,76,0.3);
+}
+.hero h1{
+  font-family:'Playfair Display',serif;font-size:clamp(1.9rem,5vw,3rem);
+  font-weight:700;line-height:1.15;color:var(--green-deep);margin-bottom:10px;
+}
+[data-theme="dark"] .hero h1{color:var(--gold-light)}
+.hero h1 em{
+  font-style:normal;
+  background:linear-gradient(135deg,var(--gold),var(--gold-light));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.hero p{color:var(--muted);font-size:0.95rem;max-width:380px;margin:0 auto;line-height:1.6}
+
+/* ══ TABS ══ */
+.tabs{
+  position:relative;z-index:1;max-width:680px;margin:0 auto 16px;
+  padding:0 1.5rem;display:flex;gap:8px;
+}
+.tab-btn{
+  padding:9px 20px;border-radius:10px;font-size:0.88rem;font-weight:600;
+  cursor:pointer;border:1.5px solid var(--border);background:var(--surface);
+  color:var(--muted);transition:all 0.2s;font-family:'DM Sans',sans-serif;
+}
+.tab-btn.active{
+  background:var(--green-deep);color:var(--gold-light);border-color:var(--green-deep);
+}
+.tab-btn:hover:not(.active){border-color:var(--gold);color:var(--text)}
+
+/* ══ CARD WRAP ══ */
+.card-wrap{position:relative;z-index:1;max-width:680px;margin:0 auto 40px;padding:0 1.5rem}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
+
+/* ══ CARD ══ */
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:24px;box-shadow:var(--shadow-lg);overflow:hidden;
+  transition:background 0.3s,border-color 0.3s;
+  animation:cardIn 0.5s cubic-bezier(0.16,1,0.3,1) both;
+}
+@keyframes cardIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+
+.card-header{
+  background:linear-gradient(135deg,var(--green-deep) 0%,var(--green-mid) 100%);
+  padding:22px 26px;display:flex;align-items:center;justify-content:space-between;
+  border-bottom:2px solid var(--gold);
+}
+.card-header-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:#fff;font-weight:600}
+.card-header-sub{font-size:0.78rem;color:rgba(255,255,255,0.6);margin-top:2px}
+.card-header-right{display:flex;align-items:center;gap:8px}
+.card-header-icon{
+  width:42px;height:42px;background:rgba(201,168,76,0.2);
+  border:1px solid rgba(201,168,76,0.4);border-radius:11px;
+  display:grid;place-items:center;font-size:1.25rem;
+}
+/* Voice button in header */
+.voice-btn{
+  width:42px;height:42px;border-radius:11px;
+  background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);
+  cursor:pointer;display:grid;place-items:center;font-size:1.1rem;
+  transition:all 0.2s;color:#fff;
+}
+.voice-btn:hover{background:rgba(201,168,76,0.3);border-color:rgba(201,168,76,0.5)}
+.voice-btn.listening{background:rgba(220,50,50,0.4);border-color:rgba(255,100,100,0.6);animation:voicePulse 0.8s ease-in-out infinite}
+@keyframes voicePulse{0%,100%{box-shadow:0 0 0 0 rgba(220,50,50,0.4)}50%{box-shadow:0 0 0 8px rgba(220,50,50,0)}}
+
+/* ══ NOTE ROWS ══ */
+.notes-grid{padding:16px 24px 18px;display:flex;flex-direction:column;gap:12px}
+.note-row{
+  display:grid;grid-template-columns:1fr 80px 100px;align-items:center;gap:10px;
+  padding:13px 14px;background:var(--row-bg);border:1px solid var(--border);
+  border-radius:13px;transition:all 0.2s ease;
+  animation:rowIn 0.4s cubic-bezier(0.16,1,0.3,1) both;
+}
+.note-row:nth-child(1){animation-delay:.04s}.note-row:nth-child(2){animation-delay:.07s}
+.note-row:nth-child(3){animation-delay:.10s}.note-row:nth-child(4){animation-delay:.13s}
+.note-row:nth-child(5){animation-delay:.16s}.note-row:nth-child(6){animation-delay:.19s}
+.note-row:nth-child(7){animation-delay:.22s}.note-row:nth-child(8){animation-delay:.25s}
+.note-row:nth-child(9){animation-delay:.28s}
+@keyframes rowIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+.note-row:hover{border-color:var(--gold);background:var(--gold-pale);box-shadow:0 2px 10px rgba(201,168,76,0.12)}
+.note-row:focus-within{border-color:var(--green-soft);box-shadow:0 0 0 3px rgba(19,107,63,0.1)}
+.note-label{display:flex;align-items:center;gap:9px}
+.note-chip{
+  display:inline-flex;align-items:center;justify-content:center;min-width:52px;
+  padding:4px 9px;background:var(--green-deep);color:var(--gold-light);
+  font-family:'DM Mono',monospace;font-size:0.75rem;font-weight:500;
+  border-radius:6px;white-space:nowrap;
+}
+.note-name{font-size:0.87rem;color:var(--muted);font-weight:400}
+.note-qty input{
+  width:100%;padding:8px 10px;border:1.5px solid var(--border);border-radius:9px;
+  font-family:'DM Mono',monospace;font-size:0.93rem;font-weight:500;
+  color:var(--text);background:var(--input-bg);text-align:center;
+  transition:border-color 0.2s;outline:none;
+}
+.note-qty input:focus{border-color:var(--green-soft)}
+.note-qty input::-webkit-inner-spin-button,.note-qty input::-webkit-outer-spin-button{opacity:0}
+.note-amount{
+  font-family:'DM Mono',monospace;font-size:0.87rem;font-weight:500;
+  color:var(--green-deep);text-align:right;padding:7px 10px;
+  background:rgba(11,77,46,0.05);border-radius:8px;transition:all 0.2s;
+}
+[data-theme="dark"] .note-amount{background:rgba(201,168,76,0.06);color:var(--gold-light)}
+.note-amount.highlight{background:rgba(11,77,46,0.12);color:var(--green-mid)}
+[data-theme="dark"] .note-amount.highlight{background:rgba(201,168,76,0.12);color:var(--gold)}
+
+/* ══ DIVIDER ══ */
+.divider{height:1px;margin:0 24px;background:linear-gradient(90deg,transparent,var(--border),transparent)}
+
+/* ══ STATS ══ */
+.stats-row{
+  display:grid;grid-template-columns:1fr 1px 1fr 1px 1fr;gap:0;
+  margin:18px 24px;padding:14px;background:var(--row-bg);
+  border:1px solid var(--border);border-radius:13px;
+}
+.stat-item{text-align:center;padding:4px 8px}
+.stat-divider{background:var(--border)}
+.stat-value{font-family:'DM Mono',monospace;font-size:1.1rem;font-weight:600;color:var(--green-deep)}
+[data-theme="dark"] .stat-value{color:var(--gold-light)}
+.stat-label{font-size:0.7rem;color:var(--muted);margin-top:2px;text-transform:uppercase;letter-spacing:.05em}
+
+/* ══ TOTAL BOX ══ */
+.total-box{
+  margin:0 24px 22px;padding:20px 22px;
+  background:linear-gradient(135deg,var(--green-deep),var(--green-mid));
+  border-radius:16px;display:flex;align-items:center;justify-content:space-between;
+  border:1px solid rgba(201,168,76,0.3);position:relative;overflow:hidden;
+}
+.total-box::before{
+  content:'৳';position:absolute;right:-10px;top:-20px;
+  font-size:120px;font-family:'Playfair Display',serif;
+  color:rgba(255,255,255,0.04);font-weight:700;line-height:1;pointer-events:none;
+}
+.total-label{font-size:0.8rem;font-weight:600;color:rgba(255,255,255,0.6);text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px}
+.total-currency{font-family:'Playfair Display',serif;font-size:1.9rem;font-weight:700;color:var(--gold-light);letter-spacing:-.02em}
+.total-currency .sym{font-size:1.1rem;margin-right:3px;opacity:.8}
+.total-words{font-size:0.75rem;color:rgba(255,255,255,0.5);margin-top:3px}
+.pulse-dot{width:8px;height:8px;border-radius:50%;background:var(--gold-light);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(201,168,76,.4)}50%{box-shadow:0 0 0 6px rgba(201,168,76,0)}}
+
+/* ══ BUTTONS ══ */
+.btn-group{display:flex;gap:10px;padding:0 24px 24px;flex-wrap:wrap}
+.btn{
+  flex:1;min-width:100px;display:flex;align-items:center;justify-content:center;gap:7px;
+  padding:13px 16px;border-radius:11px;font-family:'DM Sans',sans-serif;
+  font-size:0.88rem;font-weight:600;cursor:pointer;border:none;
+  transition:all 0.2s ease;letter-spacing:.01em;
+}
+.btn-primary{background:linear-gradient(135deg,var(--gold) 0%,var(--gold-light) 100%);color:var(--green-deep);box-shadow:0 4px 14px rgba(201,168,76,.3)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 7px 20px rgba(201,168,76,.45)}
+.btn-primary:active{transform:translateY(0)}
+.btn-secondary{background:var(--row-bg);color:var(--muted);border:1.5px solid var(--border)}
+.btn-secondary:hover{border-color:var(--green-soft);color:var(--text);background:var(--gold-pale)}
+.btn-outline{background:transparent;color:var(--green-mid);border:1.5px solid var(--green-soft)}
+.btn-outline:hover{background:var(--green-deep);color:#fff;border-color:var(--green-deep)}
+.btn-danger{background:transparent;color:#c0392b;border:1.5px solid #c0392b}
+.btn-danger:hover{background:#c0392b;color:#fff}
+
+/* ══ LABEL INPUT ══ */
+.label-box{
+  padding:20px 24px 0;margin-bottom:4px;
+}
+.label-input-wrap{
+  display:flex;align-items:center;gap:10px;
+  padding:13px 16px;
+  background:var(--row-bg);border:1.5px solid var(--border);
+  border-radius:13px;transition:border-color 0.2s;
+}
+.label-input-wrap:focus-within{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,168,76,0.12)}
+.label-icon{font-size:1.1rem;flex-shrink:0}
+.label-input-wrap input{
+  flex:1;border:none;outline:none;background:transparent;
+  font-family:'DM Sans',sans-serif;font-size:0.93rem;font-weight:500;
+  color:var(--text);
+}
+.label-input-wrap input::placeholder{color:var(--muted);font-weight:400}
+.label-hint{font-size:0.72rem;color:var(--muted);margin-top:6px;padding:0 4px}
+
+/* ══ HISTORY LABEL BADGE ══ */
+.history-label{
+  display:inline-block;
+  font-size:0.78rem;font-weight:600;
+  background:var(--green-deep);color:var(--gold-light);
+  padding:2px 10px;border-radius:6px;margin-bottom:5px;
+}
+.history-label.no-label{
+  background:var(--row-bg);color:var(--muted);
+  border:1px solid var(--border);font-weight:400;
+}
+
+/* ══ VOICE STATUS BAR ══ */
+.voice-status{
+  display:none;margin:0 24px 16px;padding:10px 16px;
+  background:rgba(220,50,50,0.1);border:1px solid rgba(220,50,50,0.3);
+  border-radius:10px;font-size:0.85rem;color:#c0392b;
+  align-items:center;gap:8px;
+}
+[data-theme="dark"] .voice-status{background:rgba(220,50,50,0.15);color:#ff8080}
+.voice-status.show{display:flex}
+.voice-dot{width:8px;height:8px;border-radius:50%;background:#c0392b;animation:voicePulse 0.8s infinite}
+
+/* ══ HISTORY PANEL ══ */
+.history-empty{
+  text-align:center;padding:48px 24px;color:var(--muted);
+}
+.history-empty .empty-icon{font-size:2.5rem;margin-bottom:12px}
+.history-empty p{font-size:0.9rem}
+.history-list{padding:20px 24px;display:flex;flex-direction:column;gap:12px}
+.history-item{
+  padding:16px 18px;background:var(--row-bg);border:1px solid var(--border);
+  border-radius:14px;cursor:pointer;transition:all 0.2s;
+  display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
+}
+.history-item:hover{border-color:var(--gold);background:var(--gold-pale);box-shadow:0 2px 10px rgba(201,168,76,.1)}
+.history-item-left{}
+.history-amount{
+  font-family:'DM Mono',monospace;font-size:1.15rem;font-weight:600;
+  color:var(--green-deep);
+}
+[data-theme="dark"] .history-amount{color:var(--gold-light)}
+.history-meta{font-size:0.75rem;color:var(--muted);margin-top:3px}
+.history-notes-preview{font-size:0.78rem;color:var(--muted);margin-top:6px;line-height:1.5}
+.history-item-right{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex-shrink:0}
+.history-restore{
+  padding:5px 12px;border-radius:7px;font-size:0.78rem;font-weight:600;
+  background:var(--green-deep);color:var(--gold-light);border:none;cursor:pointer;
+  transition:all 0.2s;
+}
+.history-restore:hover{background:var(--green-mid)}
+.history-delete{
+  padding:5px 10px;border-radius:7px;font-size:0.78rem;
+  background:transparent;color:var(--muted);border:1px solid var(--border);cursor:pointer;
+  transition:all 0.2s;
+}
+.history-delete:hover{background:rgba(192,57,43,0.1);color:#c0392b;border-color:#c0392b}
+.history-clear-btn{
+  margin:0 24px 24px;width:calc(100% - 48px);
+}
+
+/* ══ MODAL ══ */
+.modal-overlay{
+  position:fixed;inset:0;z-index:500;background:var(--modal-overlay);
+  display:flex;align-items:center;justify-content:center;padding:20px;
+  opacity:0;pointer-events:none;transition:opacity 0.25s;
+}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal{
+  background:var(--surface);border-radius:20px;box-shadow:var(--shadow-lg);
+  border:1px solid var(--border);max-width:380px;width:100%;
+  transform:scale(0.92) translateY(20px);transition:transform 0.25s cubic-bezier(0.16,1,0.3,1);
+}
+.modal-overlay.open .modal{transform:scale(1) translateY(0)}
+.modal-header{
+  background:linear-gradient(135deg,var(--green-deep),var(--green-mid));
+  padding:20px 22px;border-radius:20px 20px 0 0;border-bottom:2px solid var(--gold);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.modal-title{font-family:'Playfair Display',serif;font-size:1.05rem;color:#fff;font-weight:600}
+.modal-close{
+  background:rgba(255,255,255,0.15);border:none;color:#fff;width:30px;height:30px;
+  border-radius:7px;cursor:pointer;font-size:1rem;display:grid;place-items:center;
+  transition:background 0.2s;
+}
+.modal-close:hover{background:rgba(255,255,255,0.25)}
+.modal-body{padding:24px 22px}
+#qrCanvas{display:flex;justify-content:center;margin:8px 0 16px}
+#qrCanvas canvas, #qrCanvas img{border-radius:12px;border:4px solid var(--gold-pale)}
+.qr-total{
+  text-align:center;font-family:'DM Mono',monospace;font-size:1.2rem;
+  font-weight:600;color:var(--green-deep);margin-bottom:4px;
+}
+[data-theme="dark"] .qr-total{color:var(--gold-light)}
+.qr-sub{text-align:center;font-size:0.8rem;color:var(--muted)}
+.modal-footer{padding:0 22px 22px;display:flex;gap:10px}
+
+/* ══ TOAST ══ */
+.toast{
+  position:fixed;bottom:28px;left:50%;
+  transform:translateX(-50%) translateY(70px);
+  background:var(--green-deep);color:#fff;padding:11px 22px;
+  border-radius:100px;font-size:0.86rem;font-weight:500;
+  border:1px solid rgba(201,168,76,.4);transition:transform 0.3s,opacity 0.3s;
+  opacity:0;z-index:999;white-space:nowrap;pointer-events:none;
+}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+
+/* ══ FOOTER ══ */
+footer{
+  position:relative;z-index:1;text-align:center;
+  padding:20px 2rem 40px;color:var(--muted);font-size:0.8rem;
+}
+footer a{color:var(--gold);text-decoration:none}
+
+/* ══ PRINT ══ */
+@media print{
+  body{background:white!important}
+  body::before{display:none}
+  nav,.tabs,.btn-group,footer,.voice-status,.tab-btn{display:none!important}
+  .card{box-shadow:none!important;border:1px solid #ccc!important}
+  .total-box{background:#0b4d2e!important;-webkit-print-color-adjust:exact}
+  .tab-panel{display:block!important}
+}
+
+/* ══ RESPONSIVE ══ */
+@media(max-width:520px){
+  .notes-grid{padding:18px 14px 14px}
+  .btn-group{padding:0 14px 20px}
+  .stats-row{margin:14px}
+  .total-box{margin:0 14px 18px}
+  .card-header{padding:16px 18px}
+  .note-row{grid-template-columns:1fr 72px}
+  .note-amount{display:none}
+  .history-list{padding:16px}
+  .btn{min-width:80px;font-size:0.82rem;padding:11px 12px}
+  .tabs{gap:6px}
+  .tab-btn{padding:8px 14px;font-size:0.82rem}
+}
+</style>
+</head>
+<body>
+
+<!-- ════ NAV ════ -->
+<nav>
+  <a href="#" class="nav-brand">
+    <div class="nav-logo">৳</div>
+    <div><div class="nav-name">Money<span>Calc</span></div></div>
+  </a>
+  <div class="nav-right">
+    <button class="nav-btn" id="darkToggle" onclick="toggleDark()" title="Dark Mode">🌙</button>
+  </div>
+</nav>
+
+<!-- ════ HERO ════ -->
+<div class="hero">
+  <div class="hero-badge">🇧🇩 বাংলাদেশি টাকা</div>
+  <h1>Money Note<br/><em>Calculator</em></h1>
+  <p>সব denomination-এর নোট গণনা করুন — দ্রুত, সহজ, নির্ভুল।</p>
+</div>
+
+<!-- ════ TABS ════ -->
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('calc')">🧮 Calculator</button>
+  <button class="tab-btn" onclick="switchTab('history')" id="historyTabBtn">🕐 History</button>
+</div>
+
+<!-- ════ CARD WRAP ════ -->
+<div class="card-wrap">
+
+  <!-- ── CALCULATOR TAB ── -->
+  <div class="tab-panel active" id="tab-calc">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-header-title">নোটের পরিমাণ লিখুন</div>
+          <div class="card-header-sub">Enter quantity for each denomination</div>
+        </div>
+        <div class="card-header-right">
+          <button class="voice-btn" id="voiceBtn" onclick="toggleVoice()" title="Voice Input">🎤</button>
+          <div class="card-header-icon">💵</div>
+        </div>
+      </div>
+
+      <!-- Voice Status -->
+      <div class="voice-status" id="voiceStatus">
+        <div class="voice-dot"></div>
+        <span id="voiceText">শুনছি... উদাহরণ: "একশো পাঁচটা"</span>
+      </div>
+
+      <!-- Label Input -->
+      <div class="label-box">
+        <div class="label-input-wrap">
+          <span class="label-icon">🏷️</span>
+          <input type="text" id="calcLabel" maxlength="50"
+            placeholder="হিসাবের নাম বা ব্যক্তির নাম লিখুন... (যেমন: রহিমের বেতন, বাজার খরচ)"/>
+        </div>
+        <div class="label-hint">এই নামে History-তে সেভ হবে</div>
+      </div>
+
+      <!-- Notes Grid -->
+      <div class="notes-grid" id="notesGrid"></div>
+
+      <div class="divider"></div>
+
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-item">
+          <div class="stat-value" id="statNoteTypes">0</div>
+          <div class="stat-label">Denomination</div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <div class="stat-value" id="statTotalNotes">0</div>
+          <div class="stat-label">মোট নোট</div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <div class="stat-value" id="statHighest">—</div>
+          <div class="stat-label">সর্বোচ্চ</div>
+        </div>
+      </div>
+
+      <!-- Total -->
+      <div class="total-box">
+        <div>
+          <div class="total-label">মোট পরিমাণ</div>
+          <div class="total-currency"><span class="sym">৳</span><span id="totalAmount">0.00</span></div>
+          <div class="total-words" id="totalWords">শূন্য টাকা</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+          <div class="pulse-dot"></div>
+        </div>
+      </div>
+
+      <!-- Buttons -->
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="calculateTotal()">🧮 Calculate</button>
+        <button class="btn btn-outline" onclick="openQR()">📲 QR Share</button>
+        <button class="btn btn-outline" onclick="exportPDF()">📄 PDF</button>
+        <button class="btn btn-secondary" onclick="resetAll()">↺ Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── HISTORY TAB ── -->
+  <div class="tab-panel" id="tab-history">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-header-title">হিসাবের ইতিহাস</div>
+          <div class="card-header-sub">Saved calculation history</div>
+        </div>
+        <div class="card-header-icon">🕐</div>
+      </div>
+      <div id="historyContent"></div>
+    </div>
+  </div>
+
+</div><!-- /card-wrap -->
+
+<!-- ════ FOOTER ════ -->
+<footer>© 2024 <strong>MoneyCalc</strong> — Made with ❤️ by Naim</footer>
+
+<!-- ════ QR MODAL ════ -->
+<div class="modal-overlay" id="qrModal" onclick="closeModalOutside(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">📲 QR Code Share</div>
+      <button class="modal-close" onclick="closeQR()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="qr-total" id="qrTotalText">৳ 0.00</div>
+      <div class="qr-sub">স্ক্যান করলে হিসাব দেখা যাবে</div>
+      <div id="qrCanvas"></div>
+      <div class="qr-sub" id="qrBreakdown" style="text-align:left;line-height:1.8;font-size:0.78rem;margin-top:8px"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" style="flex:1" onclick="closeQR()">✓ Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════ TOAST ════ -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════
+   DATA
+══════════════════════════════════════ */
+const NOTES = [2,5,10,20,50,100,200,500,1000];
+let history_data = JSON.parse(localStorage.getItem('moneycalc_history')||'[]');
+let isDark = localStorage.getItem('moneycalc_dark')==='true';
+let recognition = null;
+let isListening = false;
+
+/* ══ INIT ══ */
+if(isDark){document.documentElement.setAttribute('data-theme','dark');document.getElementById('darkToggle').textContent='☀️'}
+
+// Build note rows
+const grid = document.getElementById('notesGrid');
+NOTES.forEach(d=>{
+  const row=document.createElement('div');
+  row.className='note-row';
+  row.innerHTML=`
+    <div class="note-label">
+      <div class="note-chip">৳${d}</div>
+      <div class="note-name">${d} Taka Note</div>
+    </div>
+    <div class="note-qty">
+      <input type="number" min="0" value="" placeholder="0"
+        id="qty_${d}" oninput="liveCalc()" onfocus="this.select()"/>
+    </div>
+    <div class="note-amount" id="amt_${d}">৳ 0</div>
+  `;
+  grid.appendChild(row);
+});
+
+// Enter key navigation
+const inputs=NOTES.map(d=>document.getElementById(`qty_${d}`));
+inputs.forEach((inp,i)=>{
+  inp.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){e.preventDefault();const nx=inputs[i+1];if(nx)nx.focus();else calculateTotal()}
+  });
+});
+
+renderHistory();
+
+/* ══ CALC ══ */
+function getQty(d){return Math.max(0,parseInt(document.getElementById(`qty_${d}`).value)||0)}
+
+function liveCalc(){
+  let total=0,totalNotes=0,types=0,highest=0;
+  NOTES.forEach(d=>{
+    const q=getQty(d),amt=q*d;
+    total+=amt;totalNotes+=q;
+    if(q>0){types++;highest=d}
+    const el=document.getElementById(`amt_${d}`);
+    el.textContent=`৳ ${amt.toLocaleString('en-IN')}`;
+    el.classList.toggle('highlight',q>0);
+  });
+  document.getElementById('totalAmount').textContent=total.toLocaleString('en-IN',{minimumFractionDigits:2});
+  document.getElementById('totalWords').textContent=numWords(total);
+  document.getElementById('statNoteTypes').textContent=types;
+  document.getElementById('statTotalNotes').textContent=totalNotes.toLocaleString('en-IN');
+  document.getElementById('statHighest').textContent=highest?`৳${highest}`:'—';
+}
+
+function calculateTotal(){
+  liveCalc();
+  const total=getCurrentTotal();
+  if(total===0){showToast('⚠️ কোনো নোট দেওয়া হয়নি');return}
+  saveToHistory(total);
+  showToast('✅ হিসাব সংরক্ষিত হয়েছে!');
+}
+
+function getCurrentTotal(){
+  return NOTES.reduce((s,d)=>s+getQty(d)*d,0);
+}
+
+function getCurrentBreakdown(){
+  return NOTES.filter(d=>getQty(d)>0).map(d=>`৳${d}×${getQty(d)}`).join(', ');
+}
+
+function resetAll(){
+  NOTES.forEach(d=>{
+    document.getElementById(`qty_${d}`).value='';
+    const el=document.getElementById(`amt_${d}`);
+    el.textContent='৳ 0';el.classList.remove('highlight');
+  });
+  ['totalAmount','statNoteTypes','statTotalNotes'].forEach(id=>{
+    document.getElementById(id).textContent=id==='totalAmount'?'0.00':'0';
+  });
+  document.getElementById('calcLabel').value='';
+  document.getElementById('totalWords').textContent='শূন্য টাকা';
+  document.getElementById('statHighest').textContent='—';
+  showToast('🔄 সব রিসেট হয়েছে');
+}
+
+function numWords(n){
+  if(n===0)return'শূন্য টাকা';
+  if(n>=10000000)return`${(n/10000000).toFixed(2)} কোটি টাকা`;
+  if(n>=100000)return`${(n/100000).toFixed(2)} লক্ষ টাকা`;
+  if(n>=1000)return`${(n/1000).toFixed(2)} হাজার টাকা`;
+  return`${n} টাকা`;
+}
+
+/* ══ HISTORY ══ */
+function saveToHistory(total){
+  const labelVal=document.getElementById('calcLabel').value.trim();
+  const entry={
+    id:Date.now(),
+    label:labelVal||'',
+    total,
+    breakdown:NOTES.filter(d=>getQty(d)>0).map(d=>({denom:d,qty:getQty(d),amt:getQty(d)*d})),
+    date:new Date().toLocaleString('bn-BD',{dateStyle:'medium',timeStyle:'short'})
+  };
+  history_data.unshift(entry);
+  if(history_data.length>30)history_data=history_data.slice(0,30);
+  localStorage.setItem('moneycalc_history',JSON.stringify(history_data));
+  renderHistory();
+  updateHistoryBadge();
+}
+
+function renderHistory(){
+  const el=document.getElementById('historyContent');
+  if(!history_data.length){
+    el.innerHTML=`<div class="history-empty"><div class="empty-icon">🗂</div><p>এখনো কোনো হিসাব নেই।<br/>Calculator থেকে Calculate করলে এখানে সেভ হবে।</p></div>`;
+    return;
+  }
+  let html='<div class="history-list">';
+  history_data.forEach((item,i)=>{
+    const preview=item.breakdown.map(b=>`৳${b.denom}×${b.qty}`).join(' · ');
+    const labelHtml=item.label
+      ?`<div class="history-label">🏷️ ${item.label}</div>`
+      :`<div class="history-label no-label">নাম নেই</div>`;
+    html+=`
+      <div class="history-item">
+        <div class="history-item-left">
+          ${labelHtml}
+          <div class="history-amount">৳ ${item.total.toLocaleString('en-IN',{minimumFractionDigits:2})}</div>
+          <div class="history-meta">${item.date}</div>
+          <div class="history-notes-preview">${preview}</div>
+        </div>
+        <div class="history-item-right">
+          <button class="history-restore" onclick="restoreHistory(${i})">↩ Restore</button>
+          <button class="history-delete" onclick="deleteHistory(${i})">🗑</button>
+        </div>
+      </div>`;
+  });
+  html+='</div>';
+  html+=`<button class="btn btn-danger history-clear-btn" onclick="clearAllHistory()">🗑 সব মুছুন</button>`;
+  el.innerHTML=html;
+  updateHistoryBadge();
+}
+
+function restoreHistory(i){
+  const item=history_data[i];
+  NOTES.forEach(d=>{document.getElementById(`qty_${d}`).value=''});
+  item.breakdown.forEach(b=>{const inp=document.getElementById(`qty_${b.denom}`);if(inp)inp.value=b.qty});
+  liveCalc();
+  switchTab('calc');
+  showToast('↩ হিসাব পুনরুদ্ধার করা হয়েছে');
+}
+
+function deleteHistory(i){
+  history_data.splice(i,1);
+  localStorage.setItem('moneycalc_history',JSON.stringify(history_data));
+  renderHistory();
+  showToast('🗑 মুছে ফেলা হয়েছে');
+}
+
+function clearAllHistory(){
+  if(!confirm('সব history মুছে ফেলবেন?'))return;
+  history_data=[];
+  localStorage.removeItem('moneycalc_history');
+  renderHistory();
+  showToast('🗑 সব history মুছে ফেলা হয়েছে');
+}
+
+function updateHistoryBadge(){
+  const btn=document.getElementById('historyTabBtn');
+  btn.textContent=history_data.length?`🕐 History (${history_data.length})`:'🕐 History';
+}
+updateHistoryBadge();
+
+/* ══ QR CODE ══ */
+function openQR(){
+  const total=getCurrentTotal();
+  liveCalc();
+  if(total===0){showToast('⚠️ প্রথমে কিছু নোট দিন');return}
+  const label=document.getElementById('calcLabel').value.trim();
+
+  document.getElementById('qrTotalText').textContent=`${label?label+' — ':''}৳ ${total.toLocaleString('en-IN',{minimumFractionDigits:2})}`;
+
+  const breakdown=NOTES.filter(d=>getQty(d)>0).map(d=>`৳${d} × ${getQty(d)} = ৳${(getQty(d)*d).toLocaleString('en-IN')}`);
+  document.getElementById('qrBreakdown').innerHTML=breakdown.join('<br/>');
+
+  const qrText=`MoneyCalc${label?'\n'+label:''}\nTotal: BDT ${total}\n${NOTES.filter(d=>getQty(d)>0).map(d=>`${d}tk x${getQty(d)}`).join(', ')}\nDate: ${new Date().toLocaleString()}`;
+
+  const canvas=document.getElementById('qrCanvas');
+  canvas.innerHTML='';
+  new QRCode(canvas,{text:qrText,width:200,height:200,colorDark:isDark?'#e8c96a':'#0b4d2e',colorLight:isDark?'#182419':'#ffffff',correctLevel:QRCode.CorrectLevel.M});
+
+  document.getElementById('qrModal').classList.add('open');
+}
+
+function closeQR(){document.getElementById('qrModal').classList.remove('open')}
+function closeModalOutside(e){if(e.target===document.getElementById('qrModal'))closeQR()}
+
+/* ══ PDF EXPORT ══ */
+function exportPDF(){
+  liveCalc();
+  const total=getCurrentTotal();
+  const label=document.getElementById('calcLabel').value.trim();
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a5'});
+
+  // Header bg
+  doc.setFillColor(11,77,46);doc.rect(0,0,148,30,'F');
+  doc.setFillColor(201,168,76);doc.rect(0,29,148,1.5,'F');
+
+  // Title
+  doc.setTextColor(255,255,255);doc.setFontSize(18);doc.setFont('helvetica','bold');
+  doc.text('MoneyCalc',10,12);
+  doc.setFontSize(9);doc.setFont('helvetica','normal');doc.setTextColor(200,180,120);
+  doc.text(label||'Bangladesh Taka Note Calculator',10,20);
+  doc.setTextColor(180,180,180);
+  doc.text(new Date().toLocaleString(),10,26);
+
+  // Total box
+  doc.setFillColor(11,77,46);doc.roundedRect(8,36,132,22,3,3,'F');
+  doc.setFillColor(201,168,76);doc.roundedRect(9,37,130,20,3,3,'F');
+  doc.setTextColor(11,77,46);doc.setFontSize(9);doc.setFont('helvetica','normal');
+  doc.text('TOTAL AMOUNT',14,44);
+  doc.setFontSize(16);doc.setFont('helvetica','bold');
+  doc.text(`BDT ${total.toLocaleString('en-IN',{minimumFractionDigits:2})}`,14,53);
+
+  // Breakdown header
+  doc.setFillColor(240,235,225);doc.rect(8,64,132,8,'F');
+  doc.setTextColor(11,77,46);doc.setFontSize(9);doc.setFont('helvetica','bold');
+  doc.text('DENOMINATION',10,70);doc.text('QTY',75,70);doc.text('AMOUNT (BDT)',105,70);
+
+  // Rows
+  let y=76;let altRow=false;
+  const usedNotes=NOTES.filter(d=>getQty(d)>0);
+  usedNotes.forEach(d=>{
+    const q=getQty(d),amt=q*d;
+    if(altRow){doc.setFillColor(250,248,244);doc.rect(8,y-4,132,8,'F')}
+    altRow=!altRow;
+    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(30,30,30);
+    doc.text(`${d} Taka Note`,10,y);
+    doc.text(`${q}`,80,y);
+    doc.text(amt.toLocaleString('en-IN'),105,y);
+    y+=9;
+  });
+
+  if(usedNotes.length===0){
+    doc.setTextColor(150,150,150);doc.text('No notes entered',10,y);y+=9;
+  }
+
+  // Footer line
+  doc.setDrawColor(201,168,76);doc.setLineWidth(0.5);doc.line(8,y+4,140,y+4);
+  doc.setTextColor(120,110,96);doc.setFontSize(8);doc.setFont('helvetica','italic');
+  doc.text('Generated by MoneyCalc — Made by Naim',10,y+10);
+
+  doc.save(`MoneyCalc_${Date.now()}.pdf`);
+  showToast('📄 PDF সংরক্ষিত হয়েছে!');
+}
+
+/* ══ DARK MODE ══ */
+function toggleDark(){
+  isDark=!isDark;
+  document.documentElement.setAttribute('data-theme',isDark?'dark':'light');
+  document.getElementById('darkToggle').textContent=isDark?'☀️':'🌙';
+  localStorage.setItem('moneycalc_dark',isDark);
+  showToast(isDark?'🌙 Dark mode চালু':'☀️ Light mode চালু');
+}
+
+/* ══ VOICE INPUT ══ */
+function toggleVoice(){
+  if(!('webkitSpeechRecognition' in window||'SpeechRecognition' in window)){
+    showToast('❌ এই browser-এ voice support নেই');return;
+  }
+  if(isListening){stopVoice();return}
+  startVoice();
+}
+
+function startVoice(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  recognition=new SR();
+  recognition.lang='bn-BD';
+  recognition.continuous=false;
+  recognition.interimResults=true;
+
+  recognition.onstart=()=>{
+    isListening=true;
+    document.getElementById('voiceBtn').classList.add('listening');
+    document.getElementById('voiceBtn').textContent='⏹';
+    document.getElementById('voiceStatus').classList.add('show');
+    document.getElementById('voiceText').textContent='শুনছি... উদাহরণ: "পাঁচশো তিনটা"';
+  };
+
+  recognition.onresult=(e)=>{
+    const transcript=Array.from(e.results).map(r=>r[0].transcript).join('');
+    document.getElementById('voiceText').textContent=`"${transcript}"`;
+    if(e.results[0].isFinal){processVoice(transcript)}
+  };
+
+  recognition.onerror=(e)=>{
+    showToast(`🎤 Error: ${e.error}`);stopVoice();
+  };
+
+  recognition.onend=()=>stopVoice();
+  recognition.start();
+}
+
+function stopVoice(){
+  isListening=false;
+  if(recognition)try{recognition.stop()}catch(e){}
+  document.getElementById('voiceBtn').classList.remove('listening');
+  document.getElementById('voiceBtn').textContent='🎤';
+  document.getElementById('voiceStatus').classList.remove('show');
+}
+
+function processVoice(text){
+  text=text.toLowerCase().trim();
+  // Map Bengali words to numbers
+  const bnMap={
+    'এক':1,'দুই':2,'তিন':3,'চার':4,'পাঁচ':5,'ছয়':6,'সাত':7,'আট':8,'নয়':9,'দশ':10,
+    'এগারো':11,'বারো':12,'তেরো':13,'চোদ্দো':14,'পনেরো':15,'ষোলো':16,'সতেরো':17,'আঠারো':18,'উনিশ':19,'বিশ':20,
+    'ত্রিশ':30,'চল্লিশ':40,'পঞ্চাশ':50,'ষাট':60,'সত্তর':70,'আশি':80,'নব্বই':90,
+    'একশো':100,'দুইশো':200,'তিনশো':300,'চারশো':400,'পাঁচশো':500,'ছয়শো':600,'সাতশো':700,'আটশো':800,'নয়শো':900,
+    'হাজার':1000,'দুই হাজার':2000,'পাঁচ হাজার':5000,
+    'একটা':1,'দুটো':2,'দুটা':2,'তিনটা':3,'চারটা':4,'পাঁচটা':5,'দশটা':10,'বিশটা':20
+  };
+
+  // Try to parse "DENOM QUANTITY" pattern
+  let matched=false;
+  for(const [word,val] of Object.entries(bnMap)){
+    if(text.includes(word)){
+      // Find denomination in text
+      for(const n of [...NOTES].reverse()){
+        const nWords={2:'দুই',5:'পাঁচ',10:'দশ',20:'বিশ',50:'পঞ্চাশ',100:'একশো',200:'দুইশো',500:'পাঁচশো',1000:'হাজার'};
+        if(text.includes(nWords[n]||'')||text.includes(n.toString())){
+          const inp=document.getElementById(`qty_${n}`);
+          if(inp&&!matched){inp.value=val;liveCalc();matched=true;showToast(`✅ ৳${n} → ${val}টি সেট হয়েছে`);break}
+        }
+      }
+      if(matched)break;
+    }
+  }
+  if(!matched)showToast(`⚠️ বুঝতে পারিনি: "${text}"`);
+}
+
+/* ══ TABS ══ */
+function switchTab(name){
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById(`tab-${name}`).classList.add('active');
+  event.target.classList.add('active');
+  if(name==='history')renderHistory();
+}
+
+/* ══ TOAST ══ */
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  clearTimeout(t._timer);t._timer=setTimeout(()=>t.classList.remove('show'),2800);
+}
+</script>
+</body>
+</html>
